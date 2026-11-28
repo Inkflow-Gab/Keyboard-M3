@@ -568,7 +568,7 @@ internal fun AuthorLine() {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // две строки по центру: ник не переносится посреди слова, даже на узком экране и с крупным шрифтом
     @Composable
-    fun Link(title: String, handle: String) {
+    fun Link(title: String, handle: String, at: Boolean = true, url: String = "https://t.me/$handle") {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -576,14 +576,15 @@ internal fun AuthorLine() {
         ) {
             Text(tr(title), style = label, color = muted, maxLines = 1, softWrap = false)
             Text(
-                "@$handle", style = label, fontWeight = FontWeight.Bold, color = blue, maxLines = 1, softWrap = false,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open("https://t.me/$handle") }.padding(horizontal = 6.dp, vertical = 4.dp)
+                if (at) "@$handle" else handle, style = label, fontWeight = FontWeight.Bold, color = blue,
+                maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open(url) }.padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // создатель именно этой сборки: обновления, релизы и вопросы — к нему
-        Link("Автор:", "Inkflow-Gab")
+        // создатель именно этой сборки (Gab): обновления, релизы и вопросы — к нему
+        Link("Автор:", "Gab", at = false, url = "https://github.com/Inkflow-Gab")
         Link("Канал:", "materialyouboss")
     }
 }
