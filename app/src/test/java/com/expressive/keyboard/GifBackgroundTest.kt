@@ -48,8 +48,8 @@ class GifBackgroundTest {
     fun crossFadeNeverSwallowsTheWholeSlide() {
         // переход в 450 мс меньше периода — фон успевает показаться
         assertEquals(450L, GifTiming.crossFadeMs(seconds = 10, smooth = true, count = 2))
-        // очень быстрая смена: переход укорачивается до трети периода
-        assertEquals(666L, GifTiming.crossFadeMs(seconds = 3, smooth = true, count = 2, fadeMs = 2000))
+        // очень быстрая смена: переход укорачивается до трети периода (3 с / 3 = 1000 мс)
+        assertEquals(1000L, GifTiming.crossFadeMs(seconds = 3, smooth = true, count = 2, fadeMs = 2000))
         // без плавности перехода нет
         assertEquals(0L, GifTiming.crossFadeMs(seconds = 10, smooth = false, count = 2))
     }
