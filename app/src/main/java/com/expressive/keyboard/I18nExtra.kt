@@ -196,7 +196,7 @@ internal val ES_EXTRA: Map<String, String> = hashMapOf(
     "Кадров в секунду" to "Fotogramas por segundo",
     "Остановить анимацию" to "Detener la animación",
     "Остаётся первый кадр: заметно экономнее" to "Queda solo el primer fotograma: gasta mucha menos batería",
-    "Добавить фон" to "Añadir un fondo"
+    "Добавить фон" to "Añadir un fondo",
     "Анимированный GIF или WebP останавливается на первом кадре" to "Un GIF o WebP animado se detiene en el primer fotograma",
     "Живой фон: GIF и WebP" to "Fondo animado: GIF y WebP",
     "Анимированный фон больше не замирает на первом кадре. Выберите несколько — они сменяются по таймеру." to "El fondo animado ya no se congela en el primer fotograma. Elige varios y se alternan con un temporizador.",

@@ -846,7 +846,7 @@ private fun gifSlotsSection(settings: KeyboardSettings) {
         format = { "${it.roundToInt()} с" },
         onCommit = { v -> KeyboardPrefs.edit(context) { putInt("bg_slide_seconds", v.roundToInt()) } }
     )
-    if (files.size > 1) ToggleItem(Icons.Rounded.Blend, "Плавный переход", "Новый фон проявляется, а не появляется рывком", settings.bgCrossFade) {
+    if (files.size > 1) ToggleItem(Icons.Rounded.Animation, "Плавный переход", "Новый фон проявляется, а не появляется рывком", settings.bgCrossFade) {
         KeyboardPrefs.edit(context) { putBoolean("bg_cross_fade", it) }
     }
     SliderItem(

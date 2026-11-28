@@ -251,7 +251,7 @@ private class GifBackgroundView(context: Context, private val file: File) : View
     private val stopOnce = Runnable { runCatching { drawable?.stop() } }
 
     init {
-        isOpaque = false
+        // isOpaque у View только для чтения — прозрачность задаёт альфа в Compose
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         if (Build.VERSION.SDK_INT >= 28) {
             runCatching {

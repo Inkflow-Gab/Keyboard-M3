@@ -395,7 +395,7 @@ internal fun KeyView(
                 val slop = 12.dp.toPx()
                 // точка нажатия в координатах клавиатуры; без центра клавиши не считаем
                 val point = runCatching {
-                    val r = KeyboardGeometry.rectOf(holder) ?: return@runCatching null
+                    val r = KeyboardGeometry.rectOf(handle) ?: return@runCatching null
                     val insetX = cGx / 2f
                     val insetY = cGy / 2f
                     Offset(r.left + insetX, r.top + insetY)
