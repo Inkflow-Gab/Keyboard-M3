@@ -1,0 +1,62 @@
+name: Android setup
+description: JDK 17, Gradle и встроенный шрифт Nunito — общая подготовка для всех сборок
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    # На runner'е уже есть Android SDK (ANDROID_HOME), но sdkmanager не в PATH —
+    # из-за этого шаг падал и до Gradle дело не доходило. Ставим NDK (он нужен для quickjs)
+    # из всех доступных расположений SDK и без интерактивных лицензий.
+    - name: Set up Android NDK
+      shell: bash
+      run: |
+        SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+        echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+        echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$SDK/tools/bin" >> "$GITHUB_PATH"
+        if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+        else
+          SM="$(command -v sdkmanager || true)"
+        fi
+        if [ -z "$SM" ]; then
+          echo "::warning::sdkmanager not found; Gradle will try to install the NDK itself"
+          exit 0
+        fi
+        yes | "$SM" --licenses >/dev/null 2>&1 || true
+        # до трёх попыток: на скачивании NDK (~1 ГБ) раннер иногда обрывает соединение
+        for i in 1 2 3; do
+          yes | "$SM" "ndk;28.2.13676358" && break
+          echo "::warning::NDK install attempt $i failed, retrying"
+          sleep 10
+        done
+        if [ -d "$SDK/ndk/28.2.13676358" ]; then
+          echo "NDK OK: $SDK/ndk/28.2.13676358"
+        else
+          echo "::error::NDK 28.2.13676358 is missing — the quickjs native build cannot run"
+          exit 1
+        fi
+
+
+    - name: Make gradlew executable
+      shell: bash
+      run: chmod +x gradlew
+
+    - name: Download bundled rounded font (Nunito, OFL)
+      shell: bash
+      run: |
+        mkdir -p app/src/main/assets/fonts
+        curl -fsSL --retry 3 -o app/src/main/assets/fonts/rounded.ttf \
+          "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf" \
+          || { echo "::warning::Font download failed, system font will be used"; rm -f app/src/main/assets/fonts/rounded.ttf; }
+        ls -la app/src/main/assets/fonts || true

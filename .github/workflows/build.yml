@@ -1,0 +1,239 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      create_keystore:
+        description: "Создать ключ подписи (один раз) и показать его в base64"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # журнал упавшей сборки публикуется комментарием к PR: файл лога задачи
+  # лежит в хранилище, которое не всегда доступно — комментарий читается всегда
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Один ключ подписи (JKS) на все релизы: новые сборки ставятся поверх старых
+      # без удаления приложения. Ключ лежит в signing/release.jks; если в секретах
+      # репозитория задан KEYSTORE_BASE64 — берётся он, файл из репозитория не используется.
+      - name: Prepare release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          STORE=signing/release.jks
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p signing
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$STORE"
+            echo "Ключ подписи взят из секрета KEYSTORE_BASE64"
+          elif [ -f "$STORE" ]; then
+            echo "Ключ подписи взят из репозитория: $STORE"
+          else
+            echo "::warning::Ключ подписи не найден — release подпишется debug-ключом (обновление поверх не станет)"
+            exit 0
+          fi
+          {
+            echo "RELEASE_STORE_FILE=$STORE"
+            echo "RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD:-keyboard-m3-store}"
+            echo "RELEASE_KEY_ALIAS=${KEY_ALIAS:-keyboard}"
+            echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD:-keyboard-m3-store}"
+          } >> local.properties
+          # ключ читается gradle и не должен уехать в артефакты
+          echo "store: $(stat -c%s "$STORE") байт"
+
+      - name: Android setup
+        uses: ./.github/actions/android-setup
+
+      # Сборка идёт в файл лога, а итог показывается аннотациями: журнал задачи
+      # в приватной части GitHub Actions не всегда доступен, а ошибки Kotlin/NDK
+      # нужны в самом запуске, чтобы их можно было прочитать и исправить.
+      - name: Build debug APK
+        id: debug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace --no-configuration-cache 2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # первые строки с ошибками компилятора — в аннотации запуска
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by|Could not|Execution failed" /tmp/build.log | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            echo "::error::Debug build failed (exit $status). See the log group below."
+            echo "::group::Last 80 lines of the build log"
+            tail -80 /tmp/build.log
+            echo "::endgroup::"
+            exit "$status"
+          fi
+
+      # Журнал Gradle в хранилище задач не всегда доступен, поэтому хвост лога
+      # с ошибками публикуется комментарием к PR — оттуда его видно всегда.
+      - name: Publish build log to PR
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### Сборка APK упала"
+            echo
+            echo '```'
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by|^\* What went wrong|Could not|NDK|ndk" /tmp/build.log 2>/dev/null | head -80 || true
+            echo '--- последние 120 строк ---'
+            tail -120 /tmp/build.log 2>/dev/null || echo "лога нет"
+            echo '```'
+          } > /tmp/comment.md
+          # комментарий обновляется, чтобы не засорять PR при повторных запусках
+          gh pr comment "$PR" --body-file /tmp/comment.md --edit-last --create-if-none || \
+            gh pr comment "$PR" --body-file /tmp/comment.md
+
+      - name: Unit tests (do not block the APK)
+        continue-on-error: true
+        shell: bash
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace --no-configuration-cache 2>&1 | tee /tmp/test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -nE "FAILED|tests? completed|expected:|AssertionError|^e: " /tmp/test.log | head -25 \
+              | while IFS= read -r line; do echo "::warning::$line"; done
+          fi
+
+      - name: Show APK files
+        if: always()
+        shell: bash
+        run: |
+          echo "Debug APKs:"; ls -lh app/build/outputs/apk/debug/ 2>/dev/null || echo "  (none)"
+          echo "Release APKs:"; ls -lh app/build/outputs/apk/release/ 2>/dev/null || echo "  (none)"
+
+      - name: Upload Debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExpressiveKeyboard-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      # релиз подписывается отладочным ключом, если в local.properties нет ключа релиза
+      - name: Build Release APK
+        id: release
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-configuration-cache 2>&1 | tee /tmp/release.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/release.log | head -20 \
+              | while IFS= read -r line; do echo "::warning::release: $line"; done
+            exit "$status"
+          fi
+
+      # Печатает отпечаток сертификата APK: по нему видно, что подписал именно наш ключ.
+      # Ожидаемый SHA-256 сертификата — в signing/KEYSTORE.md.
+      - name: Show release certificate fingerprint
+        if: always()
+        shell: bash
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          [ -n "$APK" ] || { echo "release APK не собрался"; exit 0; }
+          echo "== $APK"
+          # apksigner лежит в build-tools SDK
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          if [ -n "$SIGNER" ]; then
+            "$SIGNER" verify --print-certs "$APK" | grep -i "sha-256\|Signer #1 certificate DN" || true
+          else
+            unzip -p "$APK" META-INF/*.RSA > /tmp/cert.der 2>/dev/null && \
+              keytool -printcert -file /tmp/cert.der | grep -i "SHA256\|Owner" || true
+          fi
+
+      - name: Upload Release APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExpressiveKeyboard-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+  # Публикация APK в черновик релиза: артефакты задачи отдаются из хранилища,
+  # которое доступно не всегда, а файл релиза скачивается по обычной ссылке github.com.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: apks
+
+      - name: Stage APK files
+        id: stage
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          # понятные имена: версия из gradle + тип сборки
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts 2>/dev/null | head -1 || true)
+          VERSION=${VERSION:-${GITHUB_SHA::7}}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          find apks -name "app-debug.apk"  -exec cp {} "out/ExpressiveKeyboard-$VERSION-debug.apk" \;
+          find apks -name "app-release.apk" -exec cp {} "out/ExpressiveKeyboard-$VERSION-release.apk" \;
+          ls -lh out
+          # GitHub не принимает файл релиза больше 2 ГБ, отладочный APK ~55 МБ — с запасом
+          if [ -n "$(find out -name '*.apk' -size +1900M)" ]; then
+            echo "::error::APK is larger than GitHub's 2 GB release-asset limit"
+            exit 1
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # тег — сам номер версии (v11.2.9): по нему приложение и понимает, что вышло обновление
+          VERSION="${{ steps.stage.outputs.version }}"
+          TAG="v$VERSION"
+          NAME="Expressive Keyboard $VERSION"
+          cat > notes.md <<EOF
+          Сборка ветки \`${{ github.ref_name }}\` (коммит ${{ github.sha }}).
+
+          - \`*-release.apk\` — обычная сборка: ставится поверх предыдущей версии (один ключ подписи
+            в \`signing/release.jks\`), обновление приходит в приложении (Настройки → «Обновления»).
+          - \`*-debug.apk\` — отладочная (\`com.expressive.keyboard.debug\`), ставится рядом с обычной.
+            Приложение её не предлагает.
+
+          Новое в этой сборке: эффект **Void** — фиолетовый дым с тлеющими искрами;
+          прозрачность кнопок верхней панели; клавиши больше не обрезаются справа;
+          мягче свайп-набор; автор — Gab.
+          EOF
+          # повторный запуск на той же версии: не падаем, а обновляем файлы релиза
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$NAME" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" out/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$NAME" \
+              --notes-file notes.md \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
