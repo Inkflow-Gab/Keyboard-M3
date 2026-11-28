@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: read
+  # журнал упавшей сборки публикуется комментарием к PR: файл лога задачи
+  # лежит в хранилище, которое не всегда доступно — комментарий читается всегда
+  pull-requests: write
 
 jobs:
   build:
@@ -40,6 +43,28 @@ jobs:
             echo "::endgroup::"
             exit "$status"
           fi
+
+      # Журнал Gradle в хранилище задач не всегда доступен, поэтому хвост лога
+      # с ошибками публикуется комментарием к PR — оттуда его видно всегда.
+      - name: Publish build log to PR
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### Сборка APK упала"
+            echo
+            echo '```'
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by|^\* What went wrong|Could not|NDK|ndk" /tmp/build.log 2>/dev/null | head -80 || true
+            echo '--- последние 120 строк ---'
+            tail -120 /tmp/build.log 2>/dev/null || echo "лога нет"
+            echo '```'
+          } > /tmp/comment.md
+          # комментарий обновляется, чтобы не засорять PR при повторных запусках
+          gh pr comment "$PR" --body-file /tmp/comment.md --edit-last --create-if-none || \
+            gh pr comment "$PR" --body-file /tmp/comment.md
 
       - name: Unit tests (do not block the APK)
         continue-on-error: true
