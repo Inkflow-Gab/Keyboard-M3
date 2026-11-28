@@ -222,7 +222,8 @@ internal fun GifBackground(settings: KeyboardSettings, modifier: Modifier, alpha
 private class GifBackgroundView(context: Context, private val file: File) : View(context) {
     private var drawable: AnimatedImageDrawable? = null
     private var source = Size.Zero
-    private var playing = 20
+    // -1 — частота ещё не задана: первое setPlaying() должно запустить анимацию, а не совпасть с ней
+    private var playing = -1
     private val main = Handler(Looper.getMainLooper())
 
     var frame = PhotoFrame()
@@ -277,7 +278,7 @@ private class GifBackgroundView(context: Context, private val file: File) : View
 
     /** Частота кадров: 0 — стоит на текущем кадре, 24 и выше — как в файле. */
     fun setPlaying(fps: Int) {
-        if (playing == fps && fps > 0) return
+        if (playing == fps) return
         playing = fps
         val d = drawable ?: return
         main.removeCallbacks(tick)
@@ -301,7 +302,11 @@ private class GifBackgroundView(context: Context, private val file: File) : View
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        setPlaying(playing)
+        val fps = playing
+        if (fps <= 0) return
+        // после отсоединения drawable остановлен: заново включаем ту же частоту, минуя проверку «не изменилось»
+        playing = -1
+        setPlaying(fps)
     }
 
     override fun onDetachedFromWindow() {
