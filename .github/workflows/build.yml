@@ -124,6 +124,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: apks
@@ -135,7 +137,8 @@ jobs:
           set -e
           mkdir -p out
           # понятные имена: версия из gradle + тип сборки
-          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts 2>/dev/null | head -1 || true)
+          VERSION=${VERSION:-${GITHUB_SHA::7}}
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           find apks -name "app-debug.apk"  -exec cp {} "out/ExpressiveKeyboard-$VERSION-debug.apk" \;
           find apks -name "app-release.apk" -exec cp {} "out/ExpressiveKeyboard-$VERSION-release.apk" \;
