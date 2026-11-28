@@ -178,8 +178,6 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           find apks -name "app-debug.apk"  -exec cp {} "out/ExpressiveKeyboard-$VERSION-debug.apk" \;
           find apks -name "app-release.apk" -exec cp {} "out/ExpressiveKeyboard-$VERSION-release.apk" \;
-          # на случай других имён — копируем как есть
-          find apks -name "*.apk" -exec cp -n {} out/ \;
           ls -lh out
           # GitHub не принимает файл релиза больше 2 ГБ, отладочный APK ~55 МБ — с запасом
           if [ -n "$(find out -name '*.apk' -size +1900M)" ]; then
