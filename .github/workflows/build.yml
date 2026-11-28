@@ -134,7 +134,13 @@ jobs:
         run: |
           set -e
           mkdir -p out
-          find apks -name "*.apk" -exec cp {} out/ \;
+          # понятные имена: версия из gradle + тип сборки
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          find apks -name "app-debug.apk"  -exec cp {} "out/ExpressiveKeyboard-$VERSION-debug.apk" \;
+          find apks -name "app-release.apk" -exec cp {} "out/ExpressiveKeyboard-$VERSION-release.apk" \;
+          # на случай других имён — копируем как есть
+          find apks -name "*.apk" -exec cp -n {} out/ \;
           ls -lh out
           # GitHub не принимает файл релиза больше 2 ГБ, отладочный APK ~55 МБ — с запасом
           if [ -n "$(find out -name '*.apk' -size +1900M)" ]; then
@@ -149,6 +155,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="build-${{ github.run_number }}"
+          # файл релиза не должен превышать 2 ГБ
           NAME="Expressive Keyboard — сборка ${{ github.run_number }}"
           cat > notes.md <<EOF
           Автоматическая сборка ветки \`${{ github.ref_name }}\` (коммит ${{ github.sha }}).
