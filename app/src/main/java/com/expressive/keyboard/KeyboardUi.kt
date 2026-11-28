@@ -854,10 +854,18 @@ private fun KeyGrid(
                 animationScope.row(rowModifier, index)
             } else rowModifier
             // Layout definitions list keys in physical left-to-right order, including Arabic.
+            // сумма весов и число промежутков: промежутки тоже занимают ширину, поэтому клавиша
+            // считается как weight / сумма * (ширина − промежутки). Иначе ряд шире экрана и
+            // последняя клавиша (Enter с весом 1.5) уезжает за край — её кнопка обрезана.
+            val totalWeight = row.keys.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(0.01f)
+            val weightOf: (KeyModel) -> Float = { k ->
+                (k.weight * (if (k.type == KeyType.ENTER && !state.numberPad) settings.enterWidth else 1f)) / totalWeight
+            }
             Row(animatedRow, horizontalArrangement = Arrangement.Absolute.spacedBy(hSpace)) {
                 for ((column, key) in row.keys.withIndex()) {
                     if (key.type == KeyType.SPACER) {
-                        Spacer(Modifier.weight(key.weight))
+                        // пустышка весит столько же, сколько обычная клавиша: ряд остаётся ровным
+                        Spacer(Modifier.weight(key.weight / totalWeight))
                         continue
                     }
                     val isChar = key.type == KeyType.CHARACTER
@@ -882,8 +890,9 @@ private fun KeyGrid(
                         glideEnabled = glideEnabled,
                         interactive = active,
                         numberRow = isNumberRow,
-                        modifier = Modifier.weight(if (key.type == KeyType.ENTER && !state.numberPad) key.weight * settings.enterWidth else key.weight)
-                            .fillMaxHeight()
+                        // доли весов: Row сам отдаст каждой клавише её часть ширины за вычетом
+                        // промежутков, поэтому ряд ровно влезает в экран (Enter больше не обрезан)
+                        modifier = Modifier.weight(weightOf(key)).fillMaxHeight()
                             .then(wave?.modifier(index.toFloat() / rows.lastIndex.coerceAtLeast(1),
                                 column.toFloat() / row.keys.lastIndex.coerceAtLeast(1)) ?: Modifier),
                         holdSymbol = if (isChar) holdSymbols[key] else null,

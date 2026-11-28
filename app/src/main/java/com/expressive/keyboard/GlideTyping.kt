@@ -74,7 +74,9 @@ class GlideController {
  */
 internal fun looksLikeGlide(path: List<Offset>, keys: Map<Char, Offset>, keyWidth: Float, durationMs: Long): Boolean {
     if (durationMs < 140L) return false
-    val near = keyWidth * 0.5f
+    // рука не идеальна: настоящий росчерк редко проходит ровно через центр клавиши.
+    // 0.62 вместо 0.5 ширины — мягче для неточных свайпов, но всё ещё не ловит «палец чуть съехал»
+    val near = keyWidth * 0.62f
     var hit = 0
     for (c in keys.values) {
         var close = false

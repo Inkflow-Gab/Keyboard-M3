@@ -196,6 +196,8 @@ data class KeyboardSettings(
     val colorAccent: Int = 0,
     val colorAccentText: Int = 0,
     val keyOpacity: Float = 1f,
+    /** Прозрачность верхней панели инструментов (0.2…1). */
+    val toolbarOpacity: Float = 1f,
     /**
      * Подложка (плашка) под клавишами. Выключено — остаются только буквы и значки, фон видно насквозь:
      * так не видно прямоугольников и при размытии под клавиатурой.
@@ -584,6 +586,7 @@ object KeyboardPrefs {
             colorAccent = p.getInt("color_accent", 0),
             colorAccentText = p.getInt("color_accent_text", 0),
             keyOpacity = p.getFloat("key_opacity", 1f).coerceIn(0.2f, 1f),
+            toolbarOpacity = p.getFloat("toolbar_opacity", 1f).coerceIn(0.2f, 1f),
             keyBackground = p.getBoolean("key_background", true),
             bgTransparency = p.getFloat("bg_transparency", 0f).coerceIn(0f, 1f),
             bgImageVersion = p.getLong("bg_image_version", 0L),
@@ -747,7 +750,7 @@ object KeyboardPrefs {
     val KEY_TYPES: Map<String, Char> = buildMap {
         listOf(
             "key_height_dp", "header_height_dp", "landscape_scale", "corner_radius_dp", "key_spacing_dp", "row_spacing_dp", "bottom_offset_dp", "emoji_size_dp",
-            "wave_amplitude_percent", "vibration_ms", "vibration_amplitude", "long_press_ms", "enter_hold_ms", "key_opacity", "bg_transparency", "bg_dim",
+            "wave_amplitude_percent", "vibration_ms", "vibration_amplitude", "long_press_ms", "enter_hold_ms", "key_opacity", "toolbar_opacity", "bg_transparency", "bg_dim",
             "photo_zoom", "photo_width", "photo_height", "photo_x", "photo_y",
             "bg_blur_dp", "window_blur_dp", "key_label_scale", "side_padding_dp", "one_handed_w", "float_width", "float_key_height_dp", "flick_sensitivity", "enter_width", "number_row_scale", "press_animation", "sound_volume", "anim_speed", "press_anim_speed", "panel_anim_speed"
         ).forEach { put(it, 'f') }
@@ -868,7 +871,7 @@ object KeyboardPrefs {
     fun resetColors(context: Context) = edit(context) {
         listOf(
             "color_background", "color_key", "color_key_text", "color_func",
-            "color_func_text", "color_accent", "color_accent_text", "key_opacity", "key_background", "bg_transparency"
+            "color_func_text", "color_accent", "color_accent_text", "key_opacity", "toolbar_opacity", "key_background", "bg_transparency"
         ).forEach { remove(it) }
     }
 

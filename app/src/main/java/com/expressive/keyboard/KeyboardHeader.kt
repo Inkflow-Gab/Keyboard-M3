@@ -81,6 +81,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -742,7 +743,13 @@ internal fun ToolbarPill(state: KeyboardState, actions: KeyboardActions, setting
 
     // жест — на всём ряду: координаты ряда не меняются, когда кнопки меняются местами
     val gapPx = with(LocalDensity.current) { 2.dp.toPx() }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).chipBackground(chipStyle, palette.func, CircleShape)) {
+    // верхняя панель — тоже клавиши: у неё своя прозрачность, как у клавиш и фона
+    val chipAlpha = if (chipStyle == null) settings.toolbarOpacity else 1f
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(44.dp)
+            .graphicsLayer { alpha = chipAlpha }
+            .chipBackground(chipStyle, palette.func, CircleShape)
+    ) {
     val minWidth = maxWidth
     Row(
         // кнопок мало — они стоят по центру; много — ряд прокручивается

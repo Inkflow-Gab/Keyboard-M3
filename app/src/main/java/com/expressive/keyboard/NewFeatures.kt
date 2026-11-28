@@ -28,8 +28,12 @@ internal fun WhatsNewPage(onNavigate: (SettingsPage) -> Unit) {
             onClick = { onNavigate(SettingsPage.COLORS) })
         ActionItem(Icons.Rounded.GifBox, "Живой фон: GIF и WebP", "Анимированный фон больше не замирает на первом кадре. Выберите несколько — они сменяются по таймеру.",
             onClick = { onNavigate(SettingsPage.COLORS) })
-        ActionItem(Icons.Rounded.AutoAwesome, "Эффекты нажатий", "Искры, конфетти, сакура, огонь и волна — готовые эффекты включаются одним нажатием: Плагины и моды → «Эффекты нажатий».",
+        ActionItem(Icons.Rounded.AutoAwesome, "Эффект Void", "Фиолетовый дым с тлеющими искрами — Плагины и моды → «Эффекты нажатий» → Void. Там же плотность дыма и тёмная палитра клавиш.",
             onClick = { onNavigate(SettingsPage.PLUGINS) })
+        ActionItem(Icons.Rounded.Opacity, "Прозрачность кнопок панели", "Верхняя панель с эмодзи и подсказками теперь тоже настраивается по прозрачности: «Цвета и фон».",
+            onClick = { onNavigate(SettingsPage.COLORS) })
+        ActionItem(Icons.Rounded.Gesture, "Свайп стал мягче", "Росчерк начинается с меньшего сдвига, а неточный свайп по-прежнему распознаётся как слово.",
+            onClick = { onNavigate(SettingsPage.GESTURES) })
         ActionItem(Icons.Rounded.EmojiEmotions, "Размер эмодзи", "Чем крупнее эмодзи, тем меньше их помещается в ряду.",
             onClick = { onNavigate(SettingsPage.SIZE) })
     }

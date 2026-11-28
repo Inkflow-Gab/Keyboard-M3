@@ -670,7 +670,9 @@ internal fun KeyView(
                                     act.keyTouch(touchX, touchY)
                                     act.commitKey(k, tapOut)
                                 }
-                                val glideStart = max(slop * 1.5f, iw * 0.75f)
+                                // росчерк начинается с меньшего сдвига: палец раньше «отрывается» от клавиши,
+                                // а короткое нажатие по-прежнему остаётся нажатием (см. looksLikeGlide)
+                                val glideStart = max(slop * 1.5f, iw * 0.62f)
                                 val sensitivity = cSettings.flickSensitivity
                                 val upDist = max(15.dp.toPx(), ih * (0.95f - 0.50f * sensitivity))
                                 val slideDist = max((28f - 12f * sensitivity).dp.toPx(), iw * 0.5f)

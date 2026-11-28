@@ -401,6 +401,13 @@ internal fun ColorsPage(settings: KeyboardSettings) {
             format = { if (it < 0.01f) tr("Нет") else "${(it * 100).roundToInt()}%" },
             onCommit = { v -> KeyboardPrefs.edit(context) { putFloat("bg_transparency", v) } }
         )
+        // панель инструментов — тоже полоска клавиш: у неё своя прозрачность
+        SliderItem(
+            icon = Icons.Rounded.Tune, title = "Прозрачность кнопок панели",
+            value = settings.toolbarOpacity, range = 0.2f..1f,
+            format = { if (it > 0.99f) tr("Непрозрачная") else "${(it * 100).roundToInt()}%" },
+            onCommit = { v -> KeyboardPrefs.edit(context) { putFloat("toolbar_opacity", v) } }
+        )
         ActionItem(Icons.Rounded.RestartAlt, "Вернуть цвета темы", "Сбросить акцент, ручные цвета и прозрачность", onClick = { KeyboardPrefs.resetColors(context) })
     }
     // система может запретить размытие окон: экономия заряда, «Уменьшить прозрачность», слабая видеокарта

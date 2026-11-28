@@ -5,6 +5,11 @@ on:
     branches: [ "main", "master" ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      create_keystore:
+        description: "Создать ключ подписи (один раз) и показать его в base64"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +24,53 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # Один ключ подписи (JKS) на все релизы: новые сборки ставятся поверх старых
+      # без удаления приложения. Сам ключ и пароли — в секретах репозитория.
+      - name: Create release keystore (one-time)
+        if: ${{ inputs.create_keystore }}
+        shell: bash
+        env:
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD || 'keyboard-m3-store' }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD || 'keyboard-m3-store' }}
+        run: |
+          mkdir -p signing
+          keytool -genkeypair -v -keystore signing/new-release.jks \
+            -alias keyboard -keyalg RSA -keysize 4096 -validity 10000 -storetype JKS \
+            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            -dname "CN=Expressive Keyboard, OU=Inkflow-Gab, O=Inkflow-Gab, C=PH"
+          {
+            echo "## KEYSTORE_BASE64"
+            echo
+            echo "Сохраните как секрет репозитория KEYSTORE_BASE64, а также KEYSTORE_PASSWORD, KEY_ALIAS=keyboard, KEY_PASSWORD."
+            echo
+            echo '```'
+            base64 -w0 signing/new-release.jks
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Секрет KEYSTORE_BASE64 не задан — release подпишется debug-ключом (обновление поверх не встанет)"
+            exit 0
+          fi
+          mkdir -p signing
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > signing/release.jks
+          {
+            echo "RELEASE_STORE_FILE=signing/release.jks"
+            echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=${KEY_ALIAS:-keyboard}"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> local.properties
+          echo "Ключ подписи восстановлен: $(stat -c%s signing/release.jks) байт"
 
       - name: Android setup
         uses: ./.github/actions/android-setup
@@ -152,26 +204,36 @@ jobs:
           fi
           echo "ok=true" >> "$GITHUB_OUTPUT"
 
-      - name: Publish draft release
+      - name: Publish release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="build-${{ github.run_number }}"
-          # файл релиза не должен превышать 2 ГБ
-          NAME="Expressive Keyboard — сборка ${{ github.run_number }}"
+          # тег — сам номер версии (v11.2.9): по нему приложение и понимает, что вышло обновление
+          VERSION="${{ steps.stage.outputs.version }}"
+          TAG="v$VERSION"
+          NAME="Expressive Keyboard $VERSION"
           cat > notes.md <<EOF
-          Автоматическая сборка ветки \`${{ github.ref_name }}\` (коммит ${{ github.sha }}).
+          Сборка ветки \`${{ github.ref_name }}\` (коммит ${{ github.sha }}).
 
-          - \`*-debug.apk\` — отладочная сборка (\`com.expressive.keyboard.debug\`), ставится рядом с обычной.
-          - \`*-release.apk\` — релизная сборка; без ключа в \`local.properties\` подписана отладочным ключом.
+          - \`*-release.apk\` — обычная сборка: ставится поверх предыдущей версии, обновление приходит
+            в приложении (Настройки → «Обновления»). Подписана ключом из секретов репозитория.
+          - \`*-debug.apk\` — отладочная (\`com.expressive.keyboard.debug\`), ставится рядом с обычной.
+            Приложение её не предлагает.
 
-          Изменения этой ветки: живой фон из GIF/WebP (до четырёх фонов с плавным переходом),
-          готовые эффекты нажатий (искры, конфетти, сакура, огонь, звёзды, волна).
+          Новое в этой сборке: эффект **Void** — фиолетовый дым с тлеющими искрами;
+          прозрачность кнопок верхней панели; клавиши больше не обрезаются справа;
+          мягче свайп-набор; автор — Gab.
           EOF
-          gh release create "$TAG" out/*.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "$NAME" \
-            --notes-file notes.md \
-            --draft \
-            --target "$GITHUB_SHA"
+          # повторный запуск на той же версии: не падаем, а обновляем файлы релиза
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$NAME" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" out/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$NAME" \
+              --notes-file notes.md \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi

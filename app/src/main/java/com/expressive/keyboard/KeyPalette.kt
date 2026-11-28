@@ -190,7 +190,8 @@ fun buildKeyPalette(cs: ColorScheme, s: KeyboardSettings): KeyPalette {
         background = bg,
         letter = letter.copy(alpha = letter.alpha * a), onLetter = onLetter,
         func = func.copy(alpha = func.alpha * a), onFunc = onFunc,
-        accent = accent, onAccent = onAccent,
+        // Enter — тоже клавиша: ползунок «Непрозрачность клавиш» должен её касаться, а не только буквы
+        accent = accent.copy(alpha = accent.alpha * (0.45f + a * 0.55f)), onAccent = onAccent,
         accentSoft = accentSoft.copy(alpha = accentSoft.alpha * (0.5f + a / 2f)), onAccentSoft = onAccentSoft,
         panel = panel.copy(alpha = panel.alpha * (0.4f + a * 0.6f)),
         outline = if (s.colorBackground != 0 || s.colorKeyText != 0) onLetter.copy(alpha = 0.16f) else cs.outlineVariant,

@@ -381,7 +381,13 @@ internal fun SettingsPageScaffold(
                 )
             }
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                    // imePadding, а не navigationBarsPadding: клавиатура не должна накрывать последние
+                    // пункты. С adjustResize окно уже сжимается, тогда отступ сам равен нулю и
+                    // двойного пробела не появляется — зато при краевом режиме (edge-to-edge) список
+                    // больше не прячется под клавиатурой
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Spacer(Modifier.height(4.dp))
@@ -576,7 +582,8 @@ internal fun AuthorLine() {
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Link("Автор:", "Shahedeer")
+        // создатель именно этой сборки: обновления, релизы и вопросы — к нему
+        Link("Автор:", "Inkflow-Gab")
         Link("Канал:", "materialyouboss")
     }
 }

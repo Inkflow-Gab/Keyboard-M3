@@ -34,7 +34,7 @@ import java.net.URL
 
 // ============================================================================
 // ОБНОВЛЕНИЯ ПО ВОЗДУХУ (OTA)
-// Новая версия — это релиз на GitHub (kotlalipopus/Expressive-Keyboard) с приложенным APK.
+// Новая версия — это релиз на GitHub (Inkflow-Gab/Keyboard-M3) с приложенным APK.
 // Приложение смотрит последний релиз, сравнивает его номер со своим, скачивает APK и открывает
 // системную установку. Обновление встанет поверх, только если APK подписан тем же ключом.
 // ============================================================================
@@ -43,7 +43,16 @@ data class UpdateInfo(val version: String, val notes: String, val apkUrl: String
     val digest: String = "")
 
 object Updater {
-    private const val REPO = "kotlalipopus/Expressive-Keyboard"
+    /**
+     * Свой репозиторий, а не апстрим: обновления приходят от владельца сборки.
+     * Тег релиза должен быть вида v1.2.3 — по нему сравниваются версии.
+     */
+    private const val REPO = "Inkflow-Gab/Keyboard-M3"
+    /**
+     * Релиз считается обновлением, только если его тег — номер версии (v11.2.9 или 11.2.9).
+     * Служебные теги (build-42) пропускаются: по ним нельзя сравнить версии.
+     */
+    internal val VERSION_TAG = Regex("^v?\\d+(\\.\\d+)+(?:-[A-Za-z0-9.-]+)?$")
     private const val PREF_AUTO = "auto_update_check"
 
     /** Найденное обновление (null — его нет или ещё не проверяли). */
@@ -130,7 +139,7 @@ object Updater {
     }
 
     private fun readRelease(release: JSONObject): UpdateInfo? {
-        val tag = release.optString("tag_name").takeIf { Regex("^v?\\d+(\\.\\d+)+(?:-[A-Za-z0-9.-]+)?$").matches(it) } ?: return null
+        val tag = release.optString("tag_name").takeIf { VERSION_TAG.matches(it) } ?: return null
         val assets = release.optJSONArray("assets") ?: return null
         var best: JSONObject? = null
         for (i in 0 until assets.length()) {
