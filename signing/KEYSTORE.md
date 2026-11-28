@@ -11,6 +11,10 @@
 | Пароль хранилища | `keyboard-m3-store` |
 | Пароль ключа | `keyboard-m3-store` |
 | Сертификат | `C=PH, O=Inkflow-Gab, OU=Inkflow-Gab, CN=Expressive Keyboard` |
+| SHA-256 сертификата | `da2c3d7c6d894d05842db29f71b5dde79d1b5d29419f8bd09977e6bc0f5ddf55` |
+
+Отпечаток печатается в журнале сборки шагом **Show release certificate fingerprint** —
+если он совпадает с таблицей, APK подписан этим ключом и встанет поверх прошлой версии.
 
 Сборка берёт эти значения из `local.properties` (`RELEASE_STORE_FILE`,
 `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) — CI дописывает их

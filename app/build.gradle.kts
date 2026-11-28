@@ -42,12 +42,17 @@ android {
 
     // своя подпись релиза — если в local.properties (он не попадает в git) указан keystore:
     // RELEASE_STORE_FILE=…, RELEASE_STORE_PASSWORD=…, RELEASE_KEY_ALIAS=…, RELEASE_KEY_PASSWORD=…
-    // Без него релиз подписывается отладочным ключом, как раньше (иначе уже установленные копии не обновятся).
+    // Если ключ не задан, берётся signing/release.jks с паролями по умолчанию (см. signing/KEYSTORE.md):
+    // один и тот же ключ на всех сборках — иначе обновление не встанет поверх установленного приложения.
     val localProps = Properties().apply {
         val f = rootProject.file("local.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
-    val releaseStore = localProps.getProperty("RELEASE_STORE_FILE")?.let { rootProject.file(it) }?.takeIf { it.exists() }
+    val repoStore = rootProject.file("signing/release.jks")
+    val releaseStore = (localProps.getProperty("RELEASE_STORE_FILE")?.let { rootProject.file(it) } ?: repoStore)
+        .takeIf { it.exists() }
+    val usingRepoStore = releaseStore != null && releaseStore == repoStore &&
+        localProps.getProperty("RELEASE_STORE_FILE").isNullOrBlank()
     signingConfigs {
         getByName("debug") {
             enableV2Signing = true
@@ -56,8 +61,10 @@ android {
         if (releaseStore != null) create("release") {
             storeFile = releaseStore
             storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD")
-            keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS")
+                ?: if (usingRepoStore) "keyboard-m3-store" else null
+            keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS") ?: if (usingRepoStore) "keyboard" else null
             keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD")
+                ?: if (usingRepoStore) "keyboard-m3-store" else null
             enableV2Signing = true
             enableV3Signing = true
         }

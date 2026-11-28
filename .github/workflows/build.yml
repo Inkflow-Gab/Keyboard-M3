@@ -143,6 +143,24 @@ jobs:
             exit "$status"
           fi
 
+      # Печатает отпечаток сертификата APK: по нему видно, что подписал именно наш ключ.
+      # Ожидаемый SHA-256 сертификата — в signing/KEYSTORE.md.
+      - name: Show release certificate fingerprint
+        if: always()
+        shell: bash
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          [ -n "$APK" ] || { echo "release APK не собрался"; exit 0; }
+          echo "== $APK"
+          # apksigner лежит в build-tools SDK
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          if [ -n "$SIGNER" ]; then
+            "$SIGNER" verify --print-certs "$APK" | grep -i "sha-256\|Signer #1 certificate DN" || true
+          else
+            unzip -p "$APK" META-INF/*.RSA > /tmp/cert.der 2>/dev/null && \
+              keytool -printcert -file /tmp/cert.der | grep -i "SHA256\|Owner" || true
+          fi
+
       - name: Upload Release APK
         if: always()
         uses: actions/upload-artifact@v4
