@@ -26,6 +26,10 @@ internal fun WhatsNewPage(onNavigate: (SettingsPage) -> Unit) {
     SettingsSection("Внешний вид") {
         ActionItem(Icons.Rounded.Videocam, "Видео на фоне клавиатуры", "Выберите видео из галереи в разделе «Цвета и фон».",
             onClick = { onNavigate(SettingsPage.COLORS) })
+        ActionItem(Icons.Rounded.GifBox, "Живой фон: GIF и WebP", "Анимированный фон больше не замирает на первом кадре. Выберите несколько — они сменяются по таймеру.",
+            onClick = { onNavigate(SettingsPage.COLORS) })
+        ActionItem(Icons.Rounded.AutoAwesome, "Эффекты нажатий", "Искры, конфетти, сакура, огонь и волна — готовые эффекты включаются одним нажатием: Плагины и моды → «Эффекты нажатий».",
+            onClick = { onNavigate(SettingsPage.PLUGINS) })
         ActionItem(Icons.Rounded.EmojiEmotions, "Размер эмодзи", "Чем крупнее эмодзи, тем меньше их помещается в ряду.",
             onClick = { onNavigate(SettingsPage.SIZE) })
     }
@@ -60,5 +64,6 @@ internal fun PowerPage(settings: KeyboardSettings) {
         ToggleItem(Icons.Rounded.Vibration, "Вибрация", null, settings.ecoHaptics) { set("eco_haptics", it) }
         ToggleItem(Icons.Rounded.VolumeUp, "Звук нажатия клавиш", null, settings.ecoSound) { set("eco_sound", it) }
         ToggleItem(Icons.Rounded.Spellcheck, "Подсказки слов", null, settings.ecoSuggestions) { set("eco_suggestions", it) }
+        ToggleItem(Icons.Rounded.GifBox, "Живой фон", "Анимированный GIF или WebP останавливается на первом кадре", settings.ecoGif) { set("eco_gif", it) }
     }
 }

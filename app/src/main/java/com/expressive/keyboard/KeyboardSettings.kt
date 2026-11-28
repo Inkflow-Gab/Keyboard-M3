@@ -207,6 +207,17 @@ data class KeyboardSettings(
     val bgImageVersion: Long = 0L,
     val pluginAccessReminder: Boolean = true,
     val bgIsVideo: Boolean = false,
+    /** Сколько файлов в подборке живых фонов (GIF/animated WebP), 0 — нет. */
+    val bgGifSlots: Int = 0,
+    /** Меняется при каждом изменении файлов подборки: по нему перечитываются кадры. */
+    val bgGifVersion: Long = 0L,
+    /** Кадров в секунду у живого фона. */
+    val bgGifFps: Int = 20,
+    /** Остановить живую анимацию, оставив статичный кадр. */
+    val bgGifPaused: Boolean = false,
+    /** Секунд на один фон в подборке. */
+    val bgSlideSeconds: Int = 15,
+    val bgCrossFade: Boolean = true,
     val bgDim: Float = 0.35f,
     val photoFrame: PhotoFrame = PhotoFrame(),
     val bgBlurDp: Float = 0f,
@@ -265,6 +276,8 @@ data class KeyboardSettings(
     val ecoHaptics: Boolean = false,
     val ecoSound: Boolean = false,
     val ecoSuggestions: Boolean = false,
+    /** В энергосбережении живой фон останавливается на первом кадре. */
+    val ecoGif: Boolean = true,
     /** Анимация нажатия: THEME — из темы, id готовой или своей (Animations.kt). */
     val animPress: String = "THEME",
     /** Скорость всех анимаций клавиатуры. */
@@ -394,6 +407,12 @@ data class KeyboardSettings(
 
     val hasBackgroundImage: Boolean get() = bgImageVersion != 0L
     val hasBackgroundVideo: Boolean get() = hasBackgroundImage && bgIsVideo
+    /** Живой фон (GIF/animated WebP) показывается вместо фото и видео. */
+    val hasBackgroundGif: Boolean get() = hasBackgroundImage && bgGifSlots > 0
+
+    /** Файлы подборки в порядке показа: только те, что реально лежат на диске. */
+    fun bgGifFiles(context: Context): List<File> =
+        (0 until bgGifSlots).map { File(context.filesDir, KeyboardPrefs.bgGifName(it)) }.filter { it.exists() }
 
     /**
      * Акцент, который выбрал сам пользователь: «Акцент» в цветах или «Свой цвет» палитры.
@@ -436,7 +455,9 @@ data class KeyboardSettings(
             keyPreview = keyPreview && !ecoPreview,
             hapticsEnabled = hapticsEnabled && !ecoHaptics,
             soundEnabled = soundEnabled && !ecoSound,
-            showSuggestions = showSuggestions && !ecoSuggestions
+            showSuggestions = showSuggestions && !ecoSuggestions,
+            // живой фон в энергосбережении не листается: остаётся статичный кадр
+            bgGifPaused = bgGifPaused || ecoGif
         )
     }
 
@@ -568,6 +589,12 @@ object KeyboardPrefs {
             bgImageVersion = p.getLong("bg_image_version", 0L),
             pluginAccessReminder = p.getBoolean("plugin_access_reminder", true),
             bgIsVideo = p.getBoolean("bg_is_video", false),
+            bgGifSlots = p.getInt("bg_gif_slots", 0).coerceIn(0, GifTiming.SLOTS),
+            bgGifVersion = p.getLong("bg_gif_version", 0L),
+            bgGifFps = p.getInt("bg_gif_fps", 20).coerceIn(5, 30),
+            bgGifPaused = p.getBoolean("bg_gif_paused", false),
+            bgSlideSeconds = p.getInt("bg_slide_seconds", 15).coerceIn(3, 600),
+            bgCrossFade = p.getBoolean("bg_cross_fade", true),
             bgDim = p.getFloat("bg_dim", 0.35f).coerceIn(0f, 0.9f),
             photoFrame = PhotoFrame(
                 mode = PhotoFit.entries.firstOrNull { it.name == p.getString("photo_fit", "COVER") } ?: PhotoFit.COVER,
@@ -617,6 +644,7 @@ object KeyboardPrefs {
             ecoHaptics = p.getBoolean("eco_haptics", false),
             ecoSound = p.getBoolean("eco_sound", false),
             ecoSuggestions = p.getBoolean("eco_suggestions", false),
+            ecoGif = p.getBoolean("eco_gif", true),
             animPress = p.getString("anim_press", "THEME") ?: "THEME",
             pressAnimSpeed = p.getFloat("press_anim_speed", p.getFloat("anim_speed", 1f)).coerceIn(0.5f, 2f),
             panelAnimSpeed = p.getFloat("panel_anim_speed", p.getFloat("anim_speed", 1f)).coerceIn(0.5f, 2f),
@@ -723,9 +751,12 @@ object KeyboardPrefs {
             "photo_zoom", "photo_width", "photo_height", "photo_x", "photo_y",
             "bg_blur_dp", "window_blur_dp", "key_label_scale", "side_padding_dp", "one_handed_w", "float_width", "float_key_height_dp", "flick_sensitivity", "enter_width", "number_row_scale", "press_animation", "sound_volume", "anim_speed", "press_anim_speed", "panel_anim_speed"
         ).forEach { put(it, 'f') }
+        // версии файлов — Long, иначе копия настроек потеряет точность
+        listOf("bg_gif_version").forEach { put(it, 'l') }
         listOf(
             "wave_count", "seed_color", "color_background", "color_key", "color_key_text", "color_func",
-            "color_func_text", "color_accent", "color_accent_text", "font_weight", "clipboard_size"
+            "color_func_text", "color_accent", "color_accent_text", "font_weight", "clipboard_size",
+            "bg_gif_slots", "bg_gif_fps", "bg_slide_seconds"
         ).forEach { put(it, 'i') }
         listOf(
             "show_number_row", "show_key_borders", "key_preview", "key_background", "emoji_return_keyboard", "auto_capitalize", "auto_correct_enabled",
@@ -733,7 +764,7 @@ object KeyboardPrefs {
             "show_hints", "show_header", "number_pad", "floating_keyboard", "liquid_glass", "glass_merge", "myanmar_visual", "show_suggestions", "inline_calculator", "enter_hold_send", "show_mic_button", "suggestions_full_width", "show_emoji_key", "show_globe_key", "panel_animations",
             "backspace_swipe", "swipe_down_hide", "clipboard_history", "instant_input", "glide_typing", "glide_trail", "swipe_up_hint",
             "space_long_press", "auto_pair", "incognito", "dict_auto_download", "punctuation_keys", "smart_punctuation", "static_photo_blur", "dynamic_shadows",
-            "system_spellcheck", "edit_bar", "auto_space_punct", "eco_mode", "eco_press", "eco_panels", "eco_blur", "eco_trail", "eco_preview", "eco_haptics", "eco_sound", "eco_suggestions", "dash_merge", "clip_screenshots", "correct_everywhere", "dynamic_zones", "ai_voice_cleanup", "tools_button", "pinned_tools", "landscape_split"
+            "bg_gif_paused", "bg_cross_fade", "system_spellcheck", "edit_bar", "auto_space_punct", "eco_mode", "eco_press", "eco_panels", "eco_blur", "eco_trail", "eco_preview", "eco_haptics", "eco_sound", "eco_suggestions", "eco_gif", "dash_merge", "clip_screenshots", "correct_everywhere", "dynamic_zones", "ai_voice_cleanup", "tools_button", "pinned_tools", "landscape_split"
         ).forEach { put(it, 'b') }
         listOf(
             "theme_mode", "accent_shape_preset", "haptic_mode", "font_style", "color_source", "one_handed", "space_swipe", "photo_fit",
@@ -766,11 +797,58 @@ object KeyboardPrefs {
 
     const val BG_IMAGE_FILENAME = "keyboard_background.jpg"
     const val BG_VIDEO_FILENAME = "keyboard_background.video"
+    const val BG_GIF_PREFIX = "keyboard_background_gif_"
+
+    /** Файл живого фона в слоте подборки. */
+    fun bgGifName(slot: Int): String = "$BG_GIF_PREFIX${slot.coerceIn(0, GifTiming.SLOTS - 1)}.img"
+
+    /** Сколько живых фонов сейчас лежит на диске. */
+    fun bgGifCount(context: Context): Int =
+        (0 until GifTiming.SLOTS).count { File(context.filesDir, bgGifName(it)).exists() }
+
+    /** Добавить слот после импорта: файлы всегда лежат подряд, начиная с нуля. */
+    fun setBackgroundGifs(context: Context, slots: Int) {
+        val n = slots.coerceIn(0, GifTiming.SLOTS)
+        edit(context) {
+            putLong("bg_image_version", System.currentTimeMillis())
+            putInt("bg_gif_slots", n)
+            putLong("bg_gif_version", System.currentTimeMillis())
+            // живой фон заменяет фото и видео — два фона одновременно не нужны
+            putBoolean("bg_is_video", false)
+        }
+        if (n > 0) runCatching { File(context.filesDir, BG_IMAGE_FILENAME).delete() }
+    }
+
+    /** Убрать один фон из подборки и сдвинуть остальные, чтобы не оставалось дырок. */
+    fun removeBackgroundGif(context: Context, slot: Int) {
+        if (slot !in 0 until GifTiming.SLOTS) return
+        val files = (0 until GifTiming.SLOTS).map { File(context.filesDir, bgGifName(it)) }
+        files[slot].delete()
+        // сдвигаем: файл i+1 встаёт на место i
+        for (i in slot until GifTiming.SLOTS - 1) {
+            if (files[i + 1].exists()) files[i + 1].renameTo(files[i]) else files[i].delete()
+        }
+        val n = bgGifCount(context)
+        edit(context) {
+            putInt("bg_gif_slots", n)
+            putLong("bg_gif_version", System.currentTimeMillis())
+            putLong("bg_image_version", if (n > 0) System.currentTimeMillis() else 0L)
+            if (n == 0) remove("bg_is_video")
+        }
+    }
+
+    /** Свободный слот для нового живого фона; -1 — подборка заполнена. */
+    fun freeGifSlot(context: Context): Int =
+        (0 until GifTiming.SLOTS).firstOrNull { !File(context.filesDir, bgGifName(it)).exists() } ?: -1
 
     fun setBackgroundImage(context: Context, video: Boolean) {
+        // фото и видео вытесняют живую подборку: фон в клавиатуре один
+        (0 until GifTiming.SLOTS).forEach { File(context.filesDir, bgGifName(it)).delete() }
         edit(context) {
             putLong("bg_image_version", System.currentTimeMillis())
             putBoolean("bg_is_video", video)
+            putInt("bg_gif_slots", 0)
+            putLong("bg_gif_version", System.currentTimeMillis())
         }
         File(context.filesDir, if (video) BG_IMAGE_FILENAME else BG_VIDEO_FILENAME).delete()
     }
@@ -778,8 +856,11 @@ object KeyboardPrefs {
     fun clearBackgroundImage(context: Context) {
         File(context.filesDir, BG_IMAGE_FILENAME).delete()
         File(context.filesDir, BG_VIDEO_FILENAME).delete()
+        (0 until GifTiming.SLOTS).forEach { File(context.filesDir, bgGifName(it)).delete() }
         edit(context) {
             putLong("bg_image_version", 0L)
+            putInt("bg_gif_slots", 0)
+            putLong("bg_gif_version", System.currentTimeMillis())
             remove("bg_is_video")
         }
     }
@@ -825,7 +906,7 @@ object KeyboardPrefs {
             val keys = values.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
-                if (k == "bg_image_version" || k == "bg_is_video" || k == "custom_font_version" || k == "custom_font_name" || k == "emoji_font_version") continue
+                if (k == "bg_image_version" || k == "bg_is_video" || k == "bg_gif_version" || k == "bg_gif_slots" || k == "custom_font_version" || k == "custom_font_name" || k == "emoji_font_version") continue
                 if (k in SecretBox.SECRET_PREFS) continue
                 val item = values.optJSONObject(k) ?: continue
                 // тип берём из приложения, а не из файла: копия от другой версии могла хранить число иначе
@@ -872,6 +953,8 @@ object KeyboardPrefs {
         File(context.filesDir, CUSTOM_FONT_FILENAME).delete()
         File(context.filesDir, EMOJI_FONT_FILENAME).delete()
         File(context.filesDir, BG_IMAGE_FILENAME).delete()
+        File(context.filesDir, BG_VIDEO_FILENAME).delete()
+        (0 until GifTiming.SLOTS).forEach { File(context.filesDir, bgGifName(it)).delete() }
         edit(context) { clear() }
     }
 }

@@ -81,7 +81,26 @@ internal val EN_EXTRA: Map<String, String> = hashMapOf(
     "Язык интерфейса: Español" to "Interface language: Español",
     "Сейчас на клавише «{0}». Набранное заменит его." to "The key now has “{0}”. What you type will replace it.",
     "Словарь уже заполнен: {0} слов" to "The dictionary is already full: {0} words",
-    "Добавлено слов: {0}. Предел словаря — {1} слов" to "Words added: {0}. Dictionary limit: {1} words"
+    "Добавлено слов: {0}. Предел словаря — {1} слов" to "Words added: {0}. Dictionary limit: {1} words",
+    // живой фон (GIF/WebP) в «Цветах и фоне»
+    "Живой фон" to "Live background",
+    "Живой фон: {0} из {1} в подборке" to "Live background: {0} of {1} in the slideshow",
+    "Живой фон нужен Android 9 или новее" to "A live background needs Android 9 or newer",
+    "В подборку попало фонов: {0} из {1}" to "Added {0} of {1} backgrounds to the slideshow",
+    "Фото, видео или живой GIF/WebP — можно выбрать несколько" to "A photo, a video, or a live GIF/WebP — you can pick several",
+    "Анимированные GIF и WebP должны быть в «Живом фоне». Подборка меняется по таймеру с плавным переходом и останавливается в энергосбережении." to "Animated GIFs and WebPs belong in Live background. The slideshow changes on a timer with a smooth fade and pauses in battery saver.",
+    "Смена фона" to "Background changes every",
+    "Плавный переход" to "Smooth transition",
+    "Новый фон проявляется, а не появляется рывком" to "The next background fades in instead of jumping",
+    "Кадров в секунду" to "Frames per second",
+    "Остановить анимацию" to "Stop the animation",
+    "Остаётся первый кадр: заметно экономнее" to "Only the first frame stays: much easier on the battery",
+    "Добавить фон" to "Add a background",
+    "Анимированный GIF или WebP останавливается на первом кадре" to "An animated GIF or WebP stops on its first frame",
+    "Живой фон: GIF и WebP" to "Live background: GIF and WebP",
+    "Анимированный фон больше не замирает на первом кадре. Выберите несколько — они сменяются по таймеру." to "An animated background no longer freezes on the first frame. Pick a few and they rotate on a timer.",
+    "Эффекты нажатий" to "Key press effects",
+    "Искры, конфетти, сакура, огонь и волна — готовые эффекты включаются одним нажатием: Плагины и моды → «Эффекты нажатий»." to "Sparks, confetti, sakura, fire and a wave — ready-made effects turn on with one tap: Plugins & mods → Key press effects."
 )
 
 internal val ES_EXTRA: Map<String, String> = hashMapOf(
@@ -163,5 +182,24 @@ internal val ES_EXTRA: Map<String, String> = hashMapOf(
     "Язык интерфейса: Español" to "Idioma de la interfaz: Español",
     "Сейчас на клавише «{0}». Набранное заменит его." to "Ahora la tecla tiene «{0}». Lo que escribas lo reemplazará.",
     "Словарь уже заполнен: {0} слов" to "El diccionario ya está lleno: {0} palabras",
-    "Добавлено слов: {0}. Предел словаря — {1} слов" to "Palabras añadidas: {0}. Límite del diccionario: {1} palabras"
+    "Добавлено слов: {0}. Предел словаря — {1} слов" to "Palabras añadidas: {0}. Límite del diccionario: {1} palabras",
+    // живой фон (GIF/WebP) в «Цветах и фоне»
+    "Живой фон" to "Fondo animado",
+    "Живой фон: {0} из {1} в подборке" to "Fondo animado: {0} de {1} en la presentación",
+    "Живой фон нужен Android 9 или новее" to "El fondo animado necesita Android 9 o superior",
+    "В подборку попало фонов: {0} из {1}" to "Se añadieron {0} de {1} fondos a la presentación",
+    "Фото, видео или живой GIF/WebP — можно выбрать несколько" to "Una foto, un vídeo o un GIF/WebP animado: puedes elegir varios",
+    "Анимированные GIF и WebP должны быть в «Живом фоне». Подборка меняется по таймеру с плавным переходом и останавливается в энергосбережении." to "Los GIF y WebP animados van en Fondo animado. La presentación cambia con un temporizador y una transición suave, y se detiene con el ahorro de batería.",
+    "Смена фона" to "Cambiar de fondo cada",
+    "Плавный переход" to "Transición suave",
+    "Новый фон проявляется, а не появляется рывком" to "El siguiente fondo aparece fundido en lugar de golpe",
+    "Кадров в секунду" to "Fotogramas por segundo",
+    "Остановить анимацию" to "Detener la animación",
+    "Остаётся первый кадр: заметно экономнее" to "Queda solo el primer fotograma: gasta mucha menos batería",
+    "Добавить фон" to "Añadir un fondo"
+    "Анимированный GIF или WebP останавливается на первом кадре" to "Un GIF o WebP animado se detiene en el primer fotograma",
+    "Живой фон: GIF и WebP" to "Fondo animado: GIF y WebP",
+    "Анимированный фон больше не замирает на первом кадре. Выберите несколько — они сменяются по таймеру." to "El fondo animado ya no se congela en el primer fotograma. Elige varios y se alternan con un temporizador.",
+    "Эффекты нажатий" to "Efectos al pulsar",
+    "Искры, конфетти, сакура, огонь и волна — готовые эффекты включаются одним нажатием: Плагины и моды → «Эффекты нажатий»." to "Chispas, confeti, sakura, fuego y onda: los efectos listos se activan con un toque en Plugins y mods → Efectos al pulsar."
 )

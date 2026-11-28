@@ -314,6 +314,7 @@ object ScriptHost {
     /** События, которые показывают набираемый текст или буфер, приходят только плагинам с разрешением. */
     private val EVENT_PERMS = mapOf(
         "key" to "read_text", "word" to "read_text", "suggest" to "read_text", "start" to "read_text", "press" to "read_text",
+        "point" to "read_text",
         "selection" to "read_text", "pick" to "read_text", "voice" to "read_text", "autocorrect" to "read_text", "glide" to "read_text",
         "typing" to "read_text", "shake" to "sensors",
         // координаты пальца на клавиатуре — это и есть набираемый текст

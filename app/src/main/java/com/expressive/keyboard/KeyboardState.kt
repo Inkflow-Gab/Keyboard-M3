@@ -221,6 +221,11 @@ interface KeyboardActions {
     fun holdEnter() {}
     /** Где именно нажата следующая клавиша: смещение от её центра в долях ширины и высоты (-0.5…0.5). */
     fun keyTouch(fx: Float, fy: Float) {}
+    /**
+     * Та же точка, но в координатах клавиатуры (dp). Нужна эффектам нажатия:
+     * частицы должны родиться под пальцем, а не по всей ширине нижнего ряда.
+     */
+    fun keyPoint(x: Float, y: Float, id: Long) {}
     fun swipeSpace(direction: Int)
     fun pickSuggestion(chip: SuggestionChipModel)
     fun commitText(text: String)
@@ -303,6 +308,7 @@ internal class SafeActions(private val a: KeyboardActions, private val onError: 
     override fun commitKey(key: KeyModel, text: String) = guard { a.commitKey(key, text) }
     override fun holdEnter() = guard { a.holdEnter() }
     override fun keyTouch(fx: Float, fy: Float) = guard { a.keyTouch(fx, fy) }
+    override fun keyPoint(x: Float, y: Float, id: Long) = guard { a.keyPoint(x, y, id) }
     override fun swipeSpace(direction: Int) = guard { a.swipeSpace(direction) }
     override fun spaceCursor(direction: Int) = guard { a.spaceCursor(direction) }
     override fun pickSuggestion(chip: SuggestionChipModel) = guard { a.pickSuggestion(chip) }

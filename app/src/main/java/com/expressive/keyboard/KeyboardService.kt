@@ -2132,6 +2132,13 @@ class ComposeKeyboardService : InputMethodService(),
         }
     }
 
+    override fun keyPoint(x: Float, y: Float, id: Long) {
+        // эффекты нажатия рисуются модом; в поле пароля точка пальца — это набираемый текст
+        if (ScriptHost.has("point") && !flags.isPassword && !ScriptHost.privateMode) {
+            ScriptHost.emit("point", mapOf("x" to x, "y" to y, "id" to id))
+        }
+    }
+
     override fun keyUp() = HapticsEngine.release(this, settings)
 
     override fun keyTick() = HapticsEngine.tick(this, inputView, settings)

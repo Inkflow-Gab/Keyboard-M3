@@ -13,9 +13,28 @@ runs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
 
+    # На runner'е уже есть Android SDK (ANDROID_HOME), но sdkmanager не в PATH —
+    # из-за этого шаг падал и до Gradle дело не доходило. Ставим NDK (он нужен для quickjs)
+    # из всех доступных расположений SDK и без интерактивных лицензий.
     - name: Set up Android NDK
       shell: bash
-      run: sdkmanager "ndk;28.2.13676358"
+      run: |
+        SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+        echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+        echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$SDK/tools/bin" >> "$GITHUB_PATH"
+        if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+        else
+          SM="$(command -v sdkmanager || true)"
+        fi
+        if [ -z "$SM" ]; then
+          echo "::warning::sdkmanager not found; Gradle will try to install the NDK itself"
+          exit 0
+        fi
+        yes | "$SM" --licenses >/dev/null 2>&1 || true
+        yes | "$SM" "ndk;28.2.13676358" || echo "::warning::NDK install failed, Gradle will retry"
 
     - name: Make gradlew executable
       shell: bash

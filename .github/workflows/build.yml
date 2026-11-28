@@ -24,6 +24,10 @@ jobs:
         continue-on-error: true
         run: ./gradlew assembleRelease --stacktrace
 
+      # юнит-тесты (эффекты, свайп-набор, живой фон) гоняются на компьютере, без телефона
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 

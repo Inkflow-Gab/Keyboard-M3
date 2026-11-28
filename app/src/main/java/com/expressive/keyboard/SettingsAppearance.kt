@@ -230,6 +230,56 @@ internal fun FontSections(settings: KeyboardSettings) {
     }
 }
 
+
+/**
+ * Один выбранный файл: GIF и animated WebP идут в живую подборку, видео — в видеофон,
+ * остальное — в обычное фото. Раньше GIF молча становился статичной картинкой.
+ */
+private fun importSingle(context: Context, uri: Uri): String? {
+    val type = runCatching { context.contentResolver.getType(uri) }.getOrNull()?.lowercase()
+    return when {
+        type != null && type.startsWith("video/") ->
+            if (importBackgroundVideo(context, uri)) {
+                KeyboardPrefs.setBackgroundImage(context, video = true)
+                null
+            } else tr("Не удалось открыть фото или видео")
+        GifBackgroundImporter.supported && GifBackgroundImporter.accepts(type) &&
+            KeyboardPrefs.freeGifSlot(context).let { slot -> slot >= 0 && GifBackgroundImporter.import(context, uri, slot) != null } -> {
+            // подборка растёт на один файл: остальные уже выбранные фоны остаются
+            KeyboardPrefs.setBackgroundGifs(context, KeyboardPrefs.bgGifCount(context))
+            null
+        }
+        importBackground(context, uri) -> {
+            KeyboardPrefs.setBackgroundImage(context, video = false)
+            null
+        }
+        // живой фон на Android 8: пусть останется хотя бы первый кадр, а не ошибка
+        GifBackgroundImporter.accepts(type) && importBackground(context, uri) -> {
+            KeyboardPrefs.setBackgroundImage(context, video = false)
+            null
+        }
+        else -> tr("Не удалось открыть фото или видео")
+    }
+}
+
+/** Несколько файлов подряд — подборка живых фонов: до четырёх, по кругу с плавным переходом. */
+private fun importGifs(context: Context, uris: List<Uri>): String? {
+    if (!GifBackgroundImporter.supported) return tr("Живой фон нужен Android 9 или новее")
+    var added = 0
+    var rejected = 0
+    for (uri in uris) {
+        val slot = KeyboardPrefs.freeGifSlot(context)
+        if (slot < 0) {
+            rejected += uris.size - added
+            break
+        }
+        if (GifBackgroundImporter.import(context, uri, slot) != null) added++ else rejected++
+    }
+    if (added == 0) return tr("Не удалось открыть фото или видео")
+    KeyboardPrefs.setBackgroundGifs(context, KeyboardPrefs.bgGifCount(context))
+    return if (rejected > 0) tr("В подборку попало фонов: {0} из {1}", added, uris.size) else null
+}
+
 // ----------------------------------------------------------------------- цвета и фон
 
 private data class ColorTarget(val key: String, val title: String)
@@ -242,25 +292,16 @@ internal fun ColorsPage(settings: KeyboardSettings) {
     var picker by remember { mutableStateOf<ColorTarget?>(null) }
     val auto = remember(cs) { buildKeyPalette(cs, KeyboardSettings()) }
     var importing by remember { mutableStateOf(false) }
-    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) scope.launch {
+    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked: List<Uri> ->
+        if (picked.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
             importing = true
             try {
-                val ok = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
-                    val type = runCatching { context.contentResolver.getType(uri) }.getOrNull()
-                    when {
-                        type?.startsWith("video/") != true && importBackground(context, uri) -> {
-                            KeyboardPrefs.setBackgroundImage(context, video = false)
-                            true
-                        }
-                        type?.startsWith("image/") != true && importBackgroundVideo(context, uri) -> {
-                            KeyboardPrefs.setBackgroundImage(context, video = true)
-                            true
-                        }
-                        else -> false
-                    }
+                // несколько файлов — это подборка живого фона; один файл — что угодно (фото, видео, GIF)
+                val result = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                    if (picked.size > 1) importGifs(context, picked) else importSingle(context, picked.first())
                 }
-                if (!ok) Toast.makeText(context, tr("Не удалось открыть фото или видео"), Toast.LENGTH_LONG).show()
+                if (result != null) Toast.makeText(context, result, Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
@@ -387,10 +428,15 @@ internal fun ColorsPage(settings: KeyboardSettings) {
         }
     }
     SettingsSection("Фон клавиатуры") {
+        val gifSlots = settings.bgGifSlots
         ActionItem(
             icon = Icons.Rounded.Wallpaper,
             title = if (settings.hasBackgroundImage) "Сменить фон" else "Выбрать фон",
-            subtitle = if (importing) "Загрузка…" else "Фото или видео из галереи",
+            subtitle = when {
+                importing -> "Загрузка…"
+                gifSlots > 0 -> tr("Живой фон: {0} из {1} в подборке", gifSlots, GifTiming.SLOTS)
+                else -> "Фото, видео или живой GIF/WebP — можно выбрать несколько"
+            },
             onClick = { if (!importing) bgLauncher.launch(arrayOf("image/*", "video/*")) },
             trailing = if (settings.hasBackgroundImage) {
                 {
@@ -400,17 +446,25 @@ internal fun ColorsPage(settings: KeyboardSettings) {
                 }
             } else null
         )
+        // живой фон: список файлов подборки с превью, таймер перелистывания и потолок кадров
+        if (gifSlots > 0) {
+            gifSlotsSection(settings)
+        }
         AnimatedVisibility(settings.hasBackgroundImage) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val frame = settings.photoFrame
                 val video = settings.hasBackgroundVideo
-                val image = if (video) null else rememberBackgroundBitmap(settings.bgImageVersion)
-                if (video || image != null) {
+                val gif = settings.hasBackgroundGif
+                val image = if (video || gif) null else rememberBackgroundBitmap(settings.bgImageVersion)
+                if (gif || video || image != null) {
                     val palette = rememberKeyPalette(settings)
                     Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(20.dp)).background(palette.background)) {
                         val alpha = 1f - settings.bgTransparency
-                        if (video) KeyboardVideo(settings, Modifier.matchParentSize(), alpha)
-                        else if (image != null) KeyboardPhoto(image, settings, Modifier.matchParentSize(), alpha)
+                        when {
+                            gif -> GifBackground(settings, Modifier.matchParentSize(), alpha)
+                            video -> KeyboardVideo(settings, Modifier.matchParentSize(), alpha)
+                            image != null -> KeyboardPhoto(image, settings, Modifier.matchParentSize(), alpha)
+                        }
                         Box(Modifier.matchParentSize().background(palette.background.copy(alpha = settings.bgDim)))
                     }
                 }
@@ -443,12 +497,12 @@ internal fun ColorsPage(settings: KeyboardSettings) {
                     format = { "${(it * 100).roundToInt()}%" },
                     onCommit = { v -> KeyboardPrefs.edit(context) { putFloat("bg_dim", v) } }
                 )
-                if (!video) {
+                if (!video && !gif) {
                     ToggleItem(Icons.Rounded.BlurOn, "Статическое размытие фото", null, settings.staticPhotoBlur) {
                         KeyboardPrefs.edit(context) { putBoolean("static_photo_blur", it) }
                     }
                 }
-                if (!video && (settings.staticPhotoBlur || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
+                if (!video && (gif || settings.staticPhotoBlur || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
                     SliderItem(
                         icon = Icons.Rounded.BlurOn, title = "Размытие",
                         value = settings.bgBlurDp, range = 0f..24f,
@@ -459,7 +513,6 @@ internal fun ColorsPage(settings: KeyboardSettings) {
             }
         }
     }
-
     picker?.let { t ->
         val current = when (t.key) {
             "seed_color" -> settings.seedColor
@@ -723,3 +776,86 @@ private fun SpaceSlotItem(icon: ImageVector, title: String, value: String, prefK
 }
 
 // ----------------------------------------------------------------------- ввод
+
+/**
+ * Подборка живых фонов: превью каждого файла, добавление и удаление,
+ * таймер перелистывания и частота кадров.
+ */
+@Composable
+private fun gifSlotsSection(settings: KeyboardSettings) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var adding by remember { mutableStateOf(false) }
+    val addLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked: List<Uri> ->
+        if (picked.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            adding = true
+            try {
+                val message = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { importGifs(context, picked) }
+                if (message != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            } finally {
+                adding = false
+            }
+        }
+    }
+    val files = remember(settings.bgGifVersion, settings.bgGifSlots) { settings.bgGifFiles(context) }
+    GroupItem {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    tr("Живой фон"), modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = cs.onSurface
+                )
+                Text("${files.size}/${GifTiming.SLOTS}", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(files) { index, file ->
+                    Box(
+                        Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceVariant),
+                        contentAlignment = Alignment.TopEnd
+                    ) {
+                        // превью одного файла: показываем именно его, без подборки
+                        GifBackgroundFile(file, settings.copy(bgGifPaused = false), Modifier.matchParentSize(), 1f)
+                        Box(
+                            Modifier.padding(4.dp).size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
+                                .clickable { KeyboardPrefs.removeBackgroundGif(context, index) },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.Close, tr("Убрать фон"), tint = Color.White, modifier = Modifier.size(14.dp)) }
+                        if (file.length() == 0L) Icon(Icons.Rounded.BrokenImage, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    Box(
+                        Modifier.size(84.dp).clip(RoundedCornerShape(18.dp))
+                            .background(cs.surfaceVariant.copy(alpha = 0.6f))
+                            .clickable(enabled = !adding && files.size < GifTiming.SLOTS) { addLauncher.launch(arrayOf("image/*")) },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.Add, tr("Добавить фон"), tint = cs.onSurfaceVariant) }
+                }
+            }
+            Text(
+                tr("Анимированные GIF и WebP должны быть в «Живом фоне». Подборка меняется по таймеру с плавным переходом и останавливается в энергосбережении."),
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+            )
+        }
+    }
+    if (files.size > 1) SliderItem(
+        icon = Icons.Rounded.Timer, title = "Смена фона",
+        value = settings.bgSlideSeconds.toFloat(), range = 3f..120f,
+        format = { "${it.roundToInt()} с" },
+        onCommit = { v -> KeyboardPrefs.edit(context) { putInt("bg_slide_seconds", v.roundToInt()) } }
+    )
+    if (files.size > 1) ToggleItem(Icons.Rounded.Blend, "Плавный переход", "Новый фон проявляется, а не появляется рывком", settings.bgCrossFade) {
+        KeyboardPrefs.edit(context) { putBoolean("bg_cross_fade", it) }
+    }
+    SliderItem(
+        icon = Icons.Rounded.Speed, title = "Кадров в секунду",
+        value = settings.bgGifFps.toFloat(), range = 5f..30f,
+        format = { "${it.roundToInt()} к/с" },
+        onCommit = { v -> KeyboardPrefs.edit(context) { putInt("bg_gif_fps", v.roundToInt()) } }
+    )
+    ToggleItem(Icons.Rounded.PauseCircle, "Остановить анимацию", "Остаётся первый кадр: заметно экономнее", settings.bgGifPaused) {
+        KeyboardPrefs.edit(context) { putBoolean("bg_gif_paused", it) }
+    }
+}

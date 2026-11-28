@@ -393,6 +393,13 @@ internal fun KeyView(
             .pointerInput(interactive) {
                 if (!interactive) return@pointerInput
                 val slop = 12.dp.toPx()
+                // точка нажатия в координатах клавиатуры; без центра клавиши не считаем
+                val point = runCatching {
+                    val r = KeyboardGeometry.rectOf(holder) ?: return@runCatching null
+                    val insetX = cGx / 2f
+                    val insetY = cGy / 2f
+                    Offset(r.left + insetX, r.top + insetY)
+                }.getOrNull()
                 val step = 44.dp.toPx()
                 val swipe = 56.dp.toPx()
                 val cursorStep = 14.dp.toPx()
@@ -403,6 +410,10 @@ internal fun KeyView(
                     val k = cKey
                     val act = cActions
                     Rollover.press(holder, null)
+                    // где именно нажата клавиша: эффекты рисуют частицы из-под пальца, а не из угла клавиатуры
+                    point.let { p ->
+                        if (p != null) runCatching { act.keyPoint(p.x, p.y, id.value) }
+                    }
                     // сначала отклик (вибрация, звук), потом всё остальное
                     act.keyDown(k)
                     pressed = true
