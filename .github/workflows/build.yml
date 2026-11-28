@@ -114,3 +114,54 @@ jobs:
           name: ExpressiveKeyboard-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
+
+  # Публикация APK в черновик релиза: артефакты задачи отдаются из хранилища,
+  # которое доступно не всегда, а файл релиза скачивается по обычной ссылке github.com.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apks
+
+      - name: Stage APK files
+        id: stage
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          find apks -name "*.apk" -exec cp {} out/ \;
+          ls -lh out
+          # GitHub не принимает файл релиза больше 2 ГБ, отладочный APK ~55 МБ — с запасом
+          if [ -n "$(find out -name '*.apk' -size +1900M)" ]; then
+            echo "::error::APK is larger than GitHub's 2 GB release-asset limit"
+            exit 1
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          NAME="Expressive Keyboard — сборка ${{ github.run_number }}"
+          cat > notes.md <<EOF
+          Автоматическая сборка ветки \`${{ github.ref_name }}\` (коммит ${{ github.sha }}).
+
+          - \`*-debug.apk\` — отладочная сборка (\`com.expressive.keyboard.debug\`), ставится рядом с обычной.
+          - \`*-release.apk\` — релизная сборка; без ключа в \`local.properties\` подписана отладочным ключом.
+
+          Изменения этой ветки: живой фон из GIF/WebP (до четырёх фонов с плавным переходом),
+          готовые эффекты нажатий (искры, конфетти, сакура, огонь, звёзды, волна).
+          EOF
+          gh release create "$TAG" out/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$NAME" \
+            --notes-file notes.md \
+            --draft \
+            --target "$GITHUB_SHA"
