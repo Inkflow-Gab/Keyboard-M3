@@ -12,6 +12,10 @@ dist/
 keystore/
 *.jks
 *.keystore
+# рабочий ключ подписи — исключение из правила выше: без него обновления не встают
+# поверх. Пароли — в signing/KEYSTORE.md; при желании ключ можно перенести в секрет
+# KEYSTORE_BASE64, тогда CI возьмёт его оттуда и файл в репозитории не нужен.
+!signing/release.jks
 
 # файлы ИИ-ассистентов — только локально, не в репозиторий
 CODEX.md
@@ -24,3 +28,7 @@ AGENTS.md
 tools/video/out-*.mp4
 tools/video/chk*.png
 tools/video/render.log
+
+# резервная копия ключа — не нужна в git, рабочий ключ лежит в signing/release.jks
+signing/*-BACKUP.jks
+signing/*.keystore
