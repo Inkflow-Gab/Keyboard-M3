@@ -34,7 +34,18 @@ runs:
           exit 0
         fi
         yes | "$SM" --licenses >/dev/null 2>&1 || true
-        yes | "$SM" "ndk;28.2.13676358" || echo "::warning::NDK install failed, Gradle will retry"
+        # до трёх попыток: на скачивании NDK (~1 ГБ) раннер иногда обрывает соединение
+        for i in 1 2 3; do
+          yes | "$SM" "ndk;28.2.13676358" && break
+          echo "::warning::NDK install attempt $i failed, retrying"
+          sleep 10
+        done
+        if [ -d "$SDK/ndk/28.2.13676358" ]; then
+          echo "NDK OK: $SDK/ndk/28.2.13676358"
+        else
+          echo "::error::NDK 28.2.13676358 is missing — the quickjs native build cannot run"
+          exit 1
+        fi
 
     - name: Make gradlew executable
       shell: bash

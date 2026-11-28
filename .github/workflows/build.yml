@@ -20,26 +20,44 @@ jobs:
       - name: Android setup
         uses: ./.github/actions/android-setup
 
-      - name: Build Release APK (fast, recommended)
+      # Сборка идёт в файл лога, а итог показывается аннотациями: журнал задачи
+      # в приватной части GitHub Actions не всегда доступен, а ошибки Kotlin/NDK
+      # нужны в самом запуске, чтобы их можно было прочитать и исправить.
+      - name: Build debug APK
+        id: debug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace --no-configuration-cache 2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # первые строки с ошибками компилятора — в аннотации запуска
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by|Could not|Execution failed" /tmp/build.log | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            echo "::error::Debug build failed (exit $status). See the log group below."
+            echo "::group::Last 80 lines of the build log"
+            tail -80 /tmp/build.log
+            echo "::endgroup::"
+            exit "$status"
+          fi
+
+      - name: Unit tests (do not block the APK)
         continue-on-error: true
-        run: ./gradlew assembleRelease --stacktrace
+        shell: bash
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace --no-configuration-cache 2>&1 | tee /tmp/test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -nE "FAILED|tests? completed|expected:|AssertionError|^e: " /tmp/test.log | head -25 \
+              | while IFS= read -r line; do echo "::warning::$line"; done
+          fi
 
-      # юнит-тесты (эффекты, свайп-набор, живой фон) гоняются на компьютере, без телефона.
-      # Падение старого теста не должно отменять сборку APK — поэтому не блокирует.
-      - name: Unit tests
-        continue-on-error: true
-        run: ./gradlew testDebugUnitTest --stacktrace
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
-
-      - name: Upload Release APK
+      - name: Show APK files
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ExpressiveKeyboard-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+        shell: bash
+        run: |
+          echo "Debug APKs:"; ls -lh app/build/outputs/apk/debug/ 2>/dev/null || echo "  (none)"
+          echo "Release APKs:"; ls -lh app/build/outputs/apk/release/ 2>/dev/null || echo "  (none)"
 
       - name: Upload Debug APK
         if: always()
@@ -47,4 +65,27 @@ jobs:
         with:
           name: ExpressiveKeyboard-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      # релиз подписывается отладочным ключом, если в local.properties нет ключа релиза
+      - name: Build Release APK
+        id: release
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-configuration-cache 2>&1 | tee /tmp/release.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/release.log | head -20 \
+              | while IFS= read -r line; do echo "::warning::release: $line"; done
+            exit "$status"
+          fi
+
+      - name: Upload Release APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExpressiveKeyboard-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
